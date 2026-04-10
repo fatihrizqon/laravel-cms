@@ -1,5 +1,9 @@
 import "./bootstrap";
 
+import $ from "jquery";
+window.$ = $;
+window.jQuery = $;
+
 import "preline";
 import "preline/preline";
 import { createIcons, icons } from "lucide";

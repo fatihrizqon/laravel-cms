@@ -29,6 +29,8 @@
     </div>
 
 
+    <script src="{{ asset('dist/js/vendor.js') }}" defer></script>
+
     @stack('script')
 
     @include('templates/modals')

@@ -1,7 +1,3 @@
-import $ from "jquery";
-window.$ = $;
-window.jQuery = $;
-
 $.fn.formAjaxSubmit = function (options) {
     options ??= {};
 

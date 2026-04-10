@@ -22,6 +22,8 @@
         </div>
     </div>
 
+    <script src="{{ asset('dist/js/vendor.js') }}" defer></script>
+
     @stack('script')
 </body>
 </html>

@@ -3,35 +3,28 @@
 namespace Database\Seeders;
 
 use Carbon\Carbon;
-// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use App\Models\User;
 use App\Enum\RolesEnum;
 use App\Enum\GenericActionEnum;
-use Illuminate\Database\Seeder;
-use Spatie\Permission\Models\Role;
 use App\Enum\UserSpecificActionEnum;
+use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
 
 class DatabaseSeeder extends Seeder
 {
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        /**
-         * Generate roles & permissions
-         */
         $superAdminRole = Role::create(['name' => RolesEnum::SuperAdmin->value]);
-        $adminRole = Role::create(['name' => RolesEnum::Admin->value]);
-        $userRole = Role::create(['name' => RolesEnum::User->value]);
+        $adminRole      = Role::create(['name' => RolesEnum::Admin->value]);
+        $userRole       = Role::create(['name' => RolesEnum::User->value]);
 
-        $models = ['user'];
-
+        // ── Original user permissions ─────────────────────
+        $userModels = ['user'];
         $permissions = [];
 
-        foreach ($models as $model) {
+        foreach ($userModels as $model) {
             foreach (GenericActionEnum::cases() as $action) {
                 $permissions[] = "{$action->value}_{$model}";
             }
@@ -41,37 +34,69 @@ class DatabaseSeeder extends Seeder
             $permissions[] = $action->value;
         }
 
-        foreach ($permissions as $permission) {
+        // ── CMS permissions ────────────────────────────────
+        $cmsModels = ['post', 'category', 'tag', 'media'];
+
+        foreach ($cmsModels as $model) {
+            foreach (GenericActionEnum::cases() as $action) {
+                $permissions[] = "{$action->value}_{$model}";
+            }
+        }
+
+        // Extra granular post/media ownership permissions
+        $permissions[] = 'edit_any_post';
+        $permissions[] = 'delete_any_post';
+        $permissions[] = 'edit_any_media';
+        $permissions[] = 'delete_any_media';
+
+        // Site settings permission
+        $permissions[] = 'manage_site_settings';
+
+        // Create all permissions
+        foreach (array_unique($permissions) as $permission) {
             Permission::create(['name' => $permission]);
         }
 
+        // ── Role assignments ───────────────────────────────
         $superAdminRole->syncPermissions($permissions);
-        $adminRole->syncPermissions($permissions);
-        $readPermissions = array_filter($permissions, fn($p) => str_starts_with($p, 'view_'));
+
+        // Admin gets all CMS permissions + user view
+        $adminPerms = array_filter($permissions, fn ($p) =>
+            ! str_contains($p, '_user') ||
+            str_starts_with($p, 'view_user')
+        );
+        $adminRole->syncPermissions($adminPerms);
+
+        // User role: read-only
+        $readPermissions = array_filter($permissions, fn ($p) => str_starts_with($p, 'view_'));
         $userRole->syncPermissions($readPermissions);
 
-        $superadmin = User::create([
-            'username' => 'superadmin',
-            'name' => 'Super Admin',
-            'email' => 'superadmin@example.com',
-            'password' => Hash::make('password'),
-            'email_verified_at' => Carbon::now()
+        // ── Seed users ─────────────────────────────────────
+        User::create([
+            'username'          => 'superadmin',
+            'name'              => 'Super Admin',
+            'email'             => 'superadmin@example.com',
+            'password'          => Hash::make('password'),
+            'email_verified_at' => Carbon::now(),
         ])->assignRole(RolesEnum::SuperAdmin);
 
-        $admin = User::create([
-            'username' => 'admin',
-            'name' => 'Admin',
-            'email' => 'admin@example.com',
-            'password' => Hash::make('password'),
-            'email_verified_at' => Carbon::now()
+        User::create([
+            'username'          => 'admin',
+            'name'              => 'Admin',
+            'email'             => 'admin@example.com',
+            'password'          => Hash::make('password'),
+            'email_verified_at' => Carbon::now(),
         ])->assignRole(RolesEnum::Admin);
 
-        $user = User::create([
-            'username' => 'User',
-            'name' => 'user',
-            'email' => 'user@example.com',
-            'password' => Hash::make('password'),
-            'email_verified_at' => Carbon::now()
+        User::create([
+            'username'          => 'user',
+            'name'              => 'User',
+            'email'             => 'user@example.com',
+            'password'          => Hash::make('password'),
+            'email_verified_at' => Carbon::now(),
         ])->assignRole(RolesEnum::User);
+
+        // ── Seed default site settings ─────────────────────
+        $this->call(SiteSettingSeeder::class);
     }
 }
